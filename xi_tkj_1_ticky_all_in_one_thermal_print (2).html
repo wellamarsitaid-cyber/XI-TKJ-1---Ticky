@@ -1,0 +1,2032 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XI TKJ 1 TIcKY - Thermal Print Studio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka & Space Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <!-- QR Code Generator, Barcode Generator & HTML5 QR Scanner -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #FFF6E9;
+      --pink: #FF90E8;
+      --yellow: #FFC900;
+      --mint: #7BF1A8;
+      --blue: #90A8ED;
+      --dark: #181818;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      background-image: radial-gradient(#d8cfc2 1.5px, transparent 1.5px);
+      background-size: 20px 20px;
+      color: var(--dark);
+      min-height: 100vh;
+    }
+
+    .neo-box {
+      background: #ffffff;
+      border: 3px solid var(--dark);
+      border-radius: 20px;
+      box-shadow: 6px 6px 0px var(--dark);
+    }
+
+    .neo-btn {
+      border: 2.5px solid var(--dark);
+      border-radius: 14px;
+      box-shadow: 3px 3px 0px var(--dark);
+      transition: all 0.1s ease;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .neo-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--dark);
+    }
+
+    .neo-input {
+      border: 2.5px solid var(--dark);
+      border-radius: 12px;
+      font-family: 'Space Mono', monospace;
+      transition: all 0.15s ease;
+    }
+
+    .neo-input:focus {
+      outline: none;
+      background-color: #FFFDF7;
+      box-shadow: 3px 3px 0px var(--dark);
+    }
+
+    .mono, .mono * {
+      font-family: 'Space Mono', monospace !important;
+    }
+
+    /* Struk Paper Look */
+    .receipt-paper {
+      background: #ffffff;
+      border: 2px dashed var(--dark);
+      border-radius: 14px;
+      position: relative;
+    }
+
+    /* Efek Thermal Dither pada Preview Foto */
+    .thermal-photo-preview {
+      filter: grayscale(100%) contrast(140%);
+      image-rendering: pixelated;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--dark);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6 flex flex-col items-center pb-20">
+
+  <!-- Toast Notification (Pengganti alert) -->
+  <div id="toastBox" class="fixed top-4 right-4 z-50 hidden max-w-xs sm:max-w-sm neo-box p-3 bg-[#FFC900] text-sm font-bold transition-all">
+    <div class="flex items-center gap-2">
+      <span id="toastIcon">✨</span>
+      <span id="toastText">Pesan notifikasi</span>
+    </div>
+  </div>
+
+  <!-- Modal Detail Foto & Transaksi -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-black/60 flex items-center justify-center p-4">
+    <div class="neo-box bg-white max-w-md w-full p-5 relative">
+      <div class="flex justify-between items-center mb-3">
+        <span class="bg-[#FF90E8] border-2 border-black px-3 py-1 rounded-xl text-xs font-bold">DETAIL BUKTI & TRANSAKSI</span>
+        <button onclick="closeDetailModal()" class="neo-btn px-2.5 py-1 bg-red-200 text-xs">✕</button>
+      </div>
+      <div id="modalContent" class="space-y-2 text-xs sm:text-sm mono"></div>
+    </div>
+  </div>
+
+  <!-- Modal Simpan Gambar ke Galeri (Fallback WebView / HP) -->
+  <div id="saveImageModal" class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-4">
+    <div class="neo-box bg-white max-w-sm w-full p-4 text-center">
+      <div class="flex justify-between items-center mb-2">
+        <span class="bg-[#7BF1A8] border-2 border-black px-2.5 py-1 rounded-xl text-xs font-bold">💾 SIMPAN KE GALERI</span>
+        <button onclick="closeSaveImageModal()" class="neo-btn px-2.5 py-1 bg-red-200 text-xs">✕</button>
+      </div>
+      <p class="text-xs text-gray-600 mb-2">Tekan tombol <b>Bagikan / Simpan</b> di bawah, atau <b>tekan &amp; tahan gambar</b> lalu pilih <i>"Simpan Gambar"</i>:</p>
+      <div class="max-h-72 overflow-y-auto border-2 border-dashed border-black rounded-xl p-2 bg-gray-50 mb-3 flex justify-center">
+        <img id="saveModalPreviewImg" src="" alt="Hasil Struk" class="max-w-full h-auto shadow">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="shareNativeBtn" onclick="shareCurrentGeneratedImage()" class="neo-btn py-2.5 bg-[#FFC900] text-xs">📤 Bagikan / Galeri</button>
+        <button onclick="openFullImageTab()" class="neo-btn py-2.5 bg-[#90A8ED] text-xs">🔍 Buka Gambar Penuh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Wrapper -->
+  <div class="w-full max-w-5xl">
+    
+    <!-- Top Header -->
+    <header class="neo-box p-3.5 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-2 bg-white">
+      <div class="flex items-center gap-2">
+        <div class="bg-[#FFC900] border-2 border-[#181818] px-3 py-1 rounded-xl text-base sm:text-xl font-bold shadow-[2px_2px_0px_#181818]">
+          🖨️ XI TKJ 1 TIcKY
+        </div>
+        <span class="text-[11px] sm:text-xs font-bold bg-[#FF90E8] border-2 border-[#181818] px-2.5 py-0.5 rounded-full">
+          Bluetooth Print
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Status Sheets & Sinkronisasi -->
+        <button onclick="syncFromGoogleSheets()" title="Tarik Data dari Google Sheets" id="sheetsBadge" class="neo-btn px-2.5 py-2 text-xs bg-gray-100 flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-black" id="sheetsDot"></span>
+          <span id="sheetsLabel">Lokal</span>
+          <span>🔄</span>
+        </button>
+
+        <!-- Tombol Konek Bluetooth Printer -->
+        <button id="btBtn" onclick="connectBluetooth()" class="neo-btn px-3 py-2 text-xs sm:text-sm bg-[#90A8ED] flex items-center gap-1.5">
+          <span id="btIcon">🔵</span>
+          <span id="btBtnText">Konek Bluetooth</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Banner Info Koneksi Langsung Bluetooth -->
+    <div id="btBannerInfo" class="neo-box p-2.5 mb-4 bg-[#FFFDF7] flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2">
+        <span id="btStatusDot" class="w-3 h-3 rounded-full bg-red-400 border border-black shrink-0"></span>
+        <span id="btStatusDetail" class="font-bold">Printer Thermal Belum Terhubung — Klik "Konek Bluetooth" untuk cetak langsung dari web.</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <label class="flex items-center gap-1 bg-[#FFC900] px-2 py-1 rounded-lg border border-black font-bold cursor-pointer">
+          <input type="checkbox" id="autoPrintCheck" checked>
+          <span>Auto-Print Bluetooth</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs (6 Fitur Lengkap) -->
+    <nav class="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-5">
+      <button onclick="switchTab('cetak')" id="tab-cetak" class="neo-btn py-2.5 px-2 text-xs bg-[#FFC900]">
+        🎟️ Tiket & Foto
+      </button>
+      <button onclick="switchTab('kasir')" id="tab-kasir" class="neo-btn py-2.5 px-2 text-xs bg-white">
+        🛒 Kasir POS
+      </button>
+      <button onclick="switchTab('stiker')" id="tab-stiker" class="neo-btn py-2.5 px-2 text-xs bg-white">
+        📸 Stiker & Foto
+      </button>
+      <button onclick="switchTab('scan')" id="tab-scan" class="neo-btn py-2.5 px-2 text-xs bg-white">
+        📷 Scan QR
+      </button>
+      <button onclick="switchTab('riwayat')" id="tab-riwayat" class="neo-btn py-2.5 px-2 text-xs bg-white">
+        📊 Riwayat
+      </button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="neo-btn py-2.5 px-2 text-xs bg-white">
+        ⚙️ Setup
+      </button>
+    </nav>
+
+    <!-- ==================== TAB 1: TIKET, ANTREAN & BUKTI FOTO ==================== -->
+    <section id="view-cetak" class="grid grid-cols-1 md:grid-cols-12 gap-5">
+      
+      <!-- Form Input Kiri -->
+      <div class="md:col-span-7 neo-box p-4 sm:p-5">
+        <h2 class="text-base sm:text-lg font-bold mb-3 flex items-center gap-2">
+          <span>✨ Buat Tiket / Antrean + Bukti Foto</span>
+        </h2>
+
+        <!-- Pilihan Kategori -->
+        <label class="block text-xs font-bold uppercase tracking-wider mb-2">1. Pilih Layanan:</label>
+        <div class="grid grid-cols-2 gap-2.5 mb-4">
+          <button type="button" onclick="selectCat(this, 'Parkir Motor', 'PKR', 2000)" class="cat-btn neo-btn p-2.5 sm:p-3 text-left bg-[#FF90E8] flex items-center justify-between text-xs sm:text-sm">
+            <span>🛵 Parkir Motor</span>
+            <span class="text-[11px] bg-white px-2 py-0.5 rounded-full border border-black">Rp2rb</span>
+          </button>
+          <button type="button" onclick="selectCat(this, 'Parkir Mobil', 'MBL', 5000)" class="cat-btn neo-btn p-2.5 sm:p-3 text-left bg-gray-100 flex items-center justify-between text-xs sm:text-sm">
+            <span>🚗 Parkir Mobil</span>
+            <span class="text-[11px] bg-white px-2 py-0.5 rounded-full border border-black">Rp5rb</span>
+          </button>
+          <button type="button" onclick="selectCat(this, 'Antrean Layanan', 'ANT', 0)" class="cat-btn neo-btn p-2.5 sm:p-3 text-left bg-gray-100 flex items-center justify-between text-xs sm:text-sm">
+            <span>🛎️ Antrean</span>
+            <span class="text-[11px] bg-white px-2 py-0.5 rounded-full border border-black">Gratis</span>
+          </button>
+          <button type="button" onclick="selectCat(this, 'Tiket Acara', 'EVT', 15000)" class="cat-btn neo-btn p-2.5 sm:p-3 text-left bg-gray-100 flex items-center justify-between text-xs sm:text-sm">
+            <span>🎪 Tiket Acara</span>
+            <span class="text-[11px] bg-white px-2 py-0.5 rounded-full border border-black">Rp15rb</span>
+          </button>
+        </div>
+
+        <!-- Input Plat / Nama -->
+        <div class="mb-3">
+          <label id="infoLabel" class="block text-xs font-bold uppercase tracking-wider mb-1.5">2. Plat Nomor Kendaraan:</label>
+          <input type="text" id="infoInput" placeholder="Contoh: A 1234 XY" oninput="updatePreview()" class="neo-input w-full p-3 text-sm sm:text-base uppercase">
+        </div>
+
+        <!-- Input Tarif & Nomor Urut (Diperbaiki agar tidak terpotong di layar HP) -->
+        <div class="grid grid-cols-12 gap-2.5 mb-3">
+          <div class="col-span-6">
+            <label class="block text-xs font-bold uppercase tracking-wider mb-1.5">3. Tarif (Rp):</label>
+            <input type="number" id="tarifInput" value="2000" oninput="updatePreview()" class="neo-input w-full p-2.5 text-sm sm:text-base">
+          </div>
+          <div class="col-span-6">
+            <label class="block text-xs font-bold uppercase tracking-wider mb-1.5">Nomor Urut:</label>
+            <div class="flex gap-1">
+              <input type="text" id="currentNumDisplay" readonly class="neo-input w-full min-w-0 p-2.5 text-xs sm:text-sm bg-gray-100 font-bold text-center" value="PKR-001">
+              <button type="button" onclick="resetCurrentCounter()" title="Reset Nomor" class="neo-btn px-2.5 bg-red-200 text-xs shrink-0">↺</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lampirkan Foto Bukti (Opsional - Tercetak di Struk & Tersimpan untuk Scan!) -->
+        <div class="mb-4 p-3 rounded-2xl border-2 border-dashed border-black bg-[#FFF6E9]">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold uppercase">4. Foto Bukti / Pengunjung (Opsional):</label>
+            <button type="button" id="clearTicketPhotoBtn" onclick="clearTicketPhoto()" class="hidden text-xs text-red-600 font-bold underline">Hapus Foto</button>
+          </div>
+          <input type="file" id="ticketPhotoInput" accept="image/*" onchange="handleTicketPhoto(event)" style="position:absolute; left:-9999px; opacity:0;">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="document.getElementById('ticketPhotoInput').click()" class="neo-btn bg-white px-3 py-2 text-xs flex-1 text-center cursor-pointer">
+              🖼️ Pilih Foto Galeri / Kamera
+            </button>
+            <label class="flex items-center gap-1.5 text-xs font-bold bg-white px-2.5 py-2 rounded-xl border-2 border-black">
+              <input type="checkbox" id="printPhotoOnTicket" checked onchange="updatePreview()">
+              <span>Cetak di Struk</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Tombol Eksekusi -->
+        <button onclick="processTicket()" id="btnPrintMain" class="neo-btn w-full py-3.5 sm:py-4 bg-[#7BF1A8] text-sm sm:text-base flex items-center justify-center gap-2">
+          <span>🖨️ CETAK TIKET & SIMPAN DATA</span>
+        </button>
+
+        <div class="mt-3 flex items-center justify-between text-xs font-semibold text-gray-600 gap-2">
+          <span id="statusMsg">Siap mencetak struk thermal ✨</span>
+          <button onclick="testPrintOnly()" class="underline hover:text-black shrink-0">Tes Print</button>
+        </div>
+      </div>
+
+      <!-- Preview Struk Kanan -->
+      <div class="md:col-span-5 neo-box p-4 sm:p-5 bg-[#FFFDF9] flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3 gap-1">
+            <span class="text-xs font-bold uppercase tracking-wider bg-[#90A8ED] px-2.5 py-1 rounded-lg border border-black">
+              Live Preview Struk
+            </span>
+            <button onclick="downloadReceiptImage('ticketReceiptArea', 'Tiket')" class="neo-btn px-2.5 py-1 bg-[#FFC900] text-xs flex items-center gap-1">
+              <span>💾 Unduh PNG</span>
+            </button>
+          </div>
+
+          <!-- Kertas Struk -->
+          <div id="ticketReceiptArea" class="receipt-paper p-4 text-center mono shadow-inner bg-white">
+            <div id="pHeaderTitle" class="font-bold text-sm">★ XI TKJ 1 TIcKY ★</div>
+            <div id="pHeaderSub" class="text-[11px] text-gray-600">Project Thermal Print - XI TKJ 1</div>
+            <div class="border-b border-dashed border-black my-2"></div>
+            
+            <div id="pCat" class="font-bold text-xs tracking-widest">PARKIR MOTOR</div>
+            <div id="pNum" class="text-3xl font-bold my-1">PKR-001</div>
+            <div id="pInfo" class="text-xs font-bold">Plat: -</div>
+            <div id="pTarif" class="text-xs font-bold mt-1 bg-gray-100 inline-block px-2 py-0.5 rounded">Tarif: Rp 2.000</div>
+
+            <!-- Preview Foto di Struk jika dilampirkan -->
+            <div id="pPhotoWrapper" class="hidden my-2 flex flex-col items-center">
+              <img id="pPhotoImg" src="" alt="Bukti Foto" class="w-32 h-24 object-cover border border-black rounded thermal-photo-preview">
+              <span class="text-[9px] text-gray-500 mt-0.5">[Foto Terlampir di QR]</span>
+            </div>
+            
+            <!-- QR Code Canvas -->
+            <div id="qrcode" class="flex justify-center my-2.5"></div>
+            
+            <!-- Barcode SVG -->
+            <div class="flex justify-center my-1">
+              <svg id="barcode" class="max-w-full h-10"></svg>
+            </div>
+
+            <div id="pIdText" class="text-[10px] text-gray-500 mt-1">ID: PKR-001-20261127</div>
+            <div id="pTime" class="text-[11px] mt-0.5">27/11/2026 11:37</div>
+            <div class="border-b border-dashed border-black my-2"></div>
+            <div class="text-[11px]">Simpan tiket untuk scan keluar (•‿•)</div>
+          </div>
+        </div>
+
+        <div class="mt-3 text-center text-[11px] text-gray-500">
+          QR Code &amp; Foto tersimpan otomatis untuk validasi.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: KASIR POS & DATABASE PRODUK ==================== -->
+    <section id="view-kasir" class="hidden grid grid-cols-1 md:grid-cols-12 gap-5">
+      <div class="md:col-span-7 neo-box p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base sm:text-lg font-bold">🛒 Kasir Mini & Database Produk</h2>
+          <button onclick="toggleProductManager()" class="neo-btn px-2.5 py-1.5 bg-[#FF90E8] text-xs">
+            📦 Kelola Produk
+          </button>
+        </div>
+
+        <!-- Panel Manajemen Database Produk (Buka/Tutup) -->
+        <div id="productManagerPanel" class="hidden mb-4 p-3.5 rounded-2xl border-2 border-black bg-[#FFF6E9]">
+          <div class="text-xs font-bold uppercase mb-2">➕ Tambah Produk ke Database Katalog:</div>
+          <div class="grid grid-cols-12 gap-2 mb-2">
+            <input type="text" id="dbProdEmoji" value="🛍️" maxlength="4" class="neo-input col-span-2 p-2 text-center text-sm">
+            <input type="text" id="dbProdName" placeholder="Nama Produk" class="neo-input col-span-6 p-2 text-xs">
+            <input type="number" id="dbProdPrice" placeholder="Harga" class="neo-input col-span-4 p-2 text-xs">
+          </div>
+          <button onclick="saveProductToCatalog()" class="neo-btn w-full py-2 bg-[#7BF1A8] text-xs">
+            💾 Simpan ke Database Produk
+          </button>
+        </div>
+        
+        <!-- Tambah Item Cepat Manual -->
+        <div class="grid grid-cols-12 gap-2 mb-3">
+          <input type="text" id="posItemName" placeholder="Nama Produk / Jasa Manual" class="neo-input col-span-6 p-2.5 text-xs sm:text-sm">
+          <input type="number" id="posItemPrice" placeholder="Harga (Rp)" class="neo-input col-span-4 p-2.5 text-xs sm:text-sm">
+          <button onclick="addPosItem()" class="neo-btn col-span-2 bg-[#FFC900] text-sm font-bold">+</button>
+        </div>
+
+        <!-- Katalog Produk Tersimpan (Klik untuk masuk keranjang) -->
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-[11px] font-bold text-gray-600 uppercase">Katalog Produk Database (Klik untuk pilih):</span>
+        </div>
+        <div id="posCatalogGrid" class="flex flex-wrap gap-1.5 mb-4 max-h-32 overflow-y-auto p-1"></div>
+
+        <!-- Daftar Keranjang -->
+        <div class="border-2 border-black rounded-xl overflow-hidden mb-4">
+          <table class="w-full text-xs sm:text-sm text-left">
+            <thead class="bg-[#FF90E8] border-b-2 border-black">
+              <tr>
+                <th class="p-2">Item</th>
+                <th class="p-2 text-center">Qty</th>
+                <th class="p-2 text-right">Subtotal</th>
+                <th class="p-2 text-center">✕</th>
+              </tr>
+            </thead>
+            <tbody id="posCartBody" class="divide-y divide-gray-200 bg-white">
+              <tr><td colspan="4" class="p-4 text-center text-gray-400">Keranjang masih kosong</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 mb-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">Nama Pelanggan:</label>
+            <input type="text" id="posCustomer" placeholder="Umum" class="neo-input w-full p-2.5 text-xs sm:text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">Uang Bayar (Rp):</label>
+            <input type="number" id="posPaid" placeholder="0" oninput="updatePosPreview()" class="neo-input w-full p-2.5 text-xs sm:text-sm">
+          </div>
+        </div>
+
+        <button onclick="checkoutPos()" class="neo-btn w-full py-3.5 bg-[#7BF1A8] text-sm sm:text-base">
+          🧾 BAYAR & CETAK STRUK TRANSAKSI
+        </button>
+      </div>
+
+      <!-- Preview Struk Kasir -->
+      <div class="md:col-span-5 neo-box p-4 sm:p-5 bg-[#FFFDF9]">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase bg-[#FFC900] px-2.5 py-1 rounded-lg border border-black">Preview Struk Kasir</span>
+          <button onclick="downloadReceiptImage('posReceiptArea', 'Struk_Kasir')" class="neo-btn px-2.5 py-1 bg-[#90A8ED] text-xs">
+            💾 Unduh Struk PNG
+          </button>
+        </div>
+        <div id="posReceiptArea" class="receipt-paper p-4 mt-3 mono text-xs bg-white">
+          <div class="text-center font-bold" id="posPreviewTitle">★ XI TKJ 1 TIcKY ★</div>
+          <div class="text-center text-[10px] text-gray-500" id="posPreviewDate">27/11/2026</div>
+          <div class="border-b border-dashed border-black my-2"></div>
+          <div id="posPreviewItems" class="space-y-1 min-h-[60px]">
+            <div class="text-gray-400 text-center">Belum ada item...</div>
+          </div>
+          <div class="border-b border-dashed border-black my-2"></div>
+          <div class="flex justify-between font-bold text-sm">
+            <span>TOTAL:</span>
+            <span id="posTotalDisplay">Rp 0</span>
+          </div>
+          <div class="flex justify-between text-xs mt-1">
+            <span>Bayar:</span>
+            <span id="posPaidDisplay">Rp 0</span>
+          </div>
+          <div class="flex justify-between text-xs font-bold text-green-700">
+            <span>Kembali:</span>
+            <span id="posChangeDisplay">Rp 0</span>
+          </div>
+          <div id="posQrcode" class="flex justify-center my-3"></div>
+          <div class="text-center text-[10px]">Terima kasih telah berbelanja! ♥</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: STIKER, PHOTO BOOTH & LABEL DIY ==================== -->
+    <section id="view-stiker" class="hidden grid grid-cols-1 md:grid-cols-12 gap-5">
+      <div class="md:col-span-6 neo-box p-4 sm:p-5">
+        <h2 class="text-base sm:text-lg font-bold mb-1">📸 Studio Foto & Stiker Thermal DIY</h2>
+        <p class="text-xs text-gray-600 mb-3">Cetak foto retro hitam-putih, stiker nama lucu, label dapur, atau catatan mini langsung ke kertas thermal/stiker!</p>
+
+        <!-- Mode Stiker -->
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <button onclick="setStickerTemplate('polaroid')" class="neo-btn py-2 bg-[#FF90E8] text-xs">🖼️ Polaroid</button>
+          <button onclick="setStickerTemplate('label')" class="neo-btn py-2 bg-white text-xs">🏷️ Label Nama</button>
+          <button onclick="setStickerTemplate('todo')" class="neo-btn py-2 bg-white text-xs">📝 To-Do List</button>
+        </div>
+
+        <!-- Upload / Kamera Foto -->
+        <div class="mb-3">
+          <label class="block text-xs font-bold mb-1">1. Pilih Foto dari Galeri / Selfie:</label>
+          <input type="file" id="stickerPhotoInput" accept="image/*" onchange="handleStickerPhoto(event)" style="position:absolute; left:-9999px; opacity:0;">
+          <div class="flex gap-2">
+            <button type="button" onclick="document.getElementById('stickerPhotoInput').click()" class="neo-btn bg-[#90A8ED] px-3 py-2.5 text-xs flex-1 text-center cursor-pointer">
+              🖼️ Pilih Foto dari Galeri
+            </button>
+            <button type="button" onclick="clearStickerPhoto()" class="neo-btn px-3 py-2 bg-gray-100 text-xs">Hapus</button>
+          </div>
+        </div>
+
+        <!-- Teks Stiker -->
+        <div class="mb-3">
+          <label class="block text-xs font-bold mb-1">2. Judul / Nama Stiker:</label>
+          <input type="text" id="stickerTitleInput" value="MY MEMORY ✨" oninput="renderStickerCanvas()" class="neo-input w-full p-2.5 text-sm">
+        </div>
+
+        <div class="mb-3">
+          <label class="block text-xs font-bold mb-1">3. Catatan / Daftar Tugas (Gunakan Enter untuk baris baru):</label>
+          <textarea id="stickerNoteInput" rows="3" oninput="renderStickerCanvas()" class="neo-input w-full p-2.5 text-xs">Hari yang seru di TickyPop!
+Jangan lupa tersenyum (•‿•)</textarea>
+        </div>
+
+        <!-- Kontras Dithering -->
+        <div class="mb-4">
+          <label class="flex justify-between text-xs font-bold mb-1">
+            <span>4. Kecerahan / Kontras Thermal:</span>
+            <span id="thresholdVal">128</span>
+          </label>
+          <input type="range" id="stickerThreshold" min="60" max="200" value="128" oninput="document.getElementById('thresholdVal').innerText=this.value; renderStickerCanvas()" class="w-full accent-black">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="printStickerThermal()" class="neo-btn py-3.5 bg-[#7BF1A8] text-xs sm:text-sm">
+            🖨️ PRINT STIKER THERMAL
+          </button>
+          <button onclick="downloadStickerPng()" class="neo-btn py-3.5 bg-[#FFC900] text-xs sm:text-sm">
+            💾 SIMPAN GAMBAR PNG
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Preview Stiker 384px (Standar Lebar 58mm Thermal) -->
+      <div class="md:col-span-6 neo-box p-4 sm:p-5 bg-[#FFFDF9] flex flex-col items-center">
+        <div class="w-full flex justify-between items-center mb-3">
+          <span class="text-xs font-bold uppercase bg-[#FF90E8] px-2.5 py-1 rounded-lg border border-black">Hasil Cetak 1-Bit Thermal</span>
+          <span class="text-xs text-gray-500">384px (58mm)</span>
+        </div>
+        <div class="p-3 bg-gray-200 rounded-2xl border-2 border-black">
+          <canvas id="stickerCanvas" width="384" height="420" class="bg-white border border-dashed border-gray-400 max-w-full h-auto shadow"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SCANNER UNIVERSAL & VALIDASI ==================== -->
+    <section id="view-scan" class="hidden neo-box p-4 sm:p-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Area Kamera & Upload Scanner -->
+        <div>
+          <h2 class="text-base sm:text-lg font-bold mb-1">📷 Scan QR Tiket, Struk & Bukti Foto</h2>
+          <p class="text-xs text-gray-600 mb-3">Gunakan kamera langsung ATAU pilih foto struk dari galeri untuk memindai QR Code dan melihat bukti foto.</p>
+          
+          <div id="reader" class="w-full rounded-2xl overflow-hidden border-2 border-black bg-gray-900 min-h-[210px] flex items-center justify-center text-white text-xs p-4 text-center">
+            Klik "Nyalakan Kamera" atau pilih "Scan dari Foto/Galeri" di bawah
+          </div>
+          
+          <div class="grid grid-cols-2 gap-2 mt-3">
+            <button onclick="startScanner()" class="neo-btn py-2.5 bg-[#7BF1A8] text-xs">▶️ Nyalakan Kamera</button>
+            <button onclick="stopScanner()" class="neo-btn py-2.5 bg-red-200 text-xs">⏹️ Matikan Kamera</button>
+          </div>
+
+          <!-- Scan QR dari File Gambar / Galeri (Solusi jika kamera diblokir iframe) -->
+          <div class="mt-2.5">
+            <input type="file" id="qrImageFileInput" accept="image/*" onchange="scanQrFromFile(event)" style="position:absolute; left:-9999px; opacity:0;">
+            <button type="button" onclick="document.getElementById('qrImageFileInput').click()" class="neo-btn w-full py-2.5 bg-[#90A8ED] text-xs flex items-center justify-center gap-2 cursor-pointer">
+              <span>🖼️ Scan QR dari Galeri / Foto Struk</span>
+            </button>
+          </div>
+
+          <!-- Input Manual ID -->
+          <div class="mt-4 pt-4 border-t-2 border-dashed border-gray-300">
+            <label class="block text-xs font-bold mb-1">Atau Cari ID / Nomor Tiket / Transaksi:</label>
+            <div class="flex gap-2">
+              <input type="text" id="manualScanInput" placeholder="Contoh: PKR-001 atau TRX-001" class="neo-input flex-1 p-2.5 text-sm uppercase">
+              <button onclick="lookupTicket(document.getElementById('manualScanInput').value)" class="neo-btn px-4 bg-[#FFC900] text-sm">Cari</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hasil Validasi Tiket & Foto -->
+        <div class="bg-[#FFFDF9] border-2 border-black rounded-2xl p-4 flex flex-col justify-between">
+          <div>
+            <span class="text-xs font-bold uppercase bg-[#FF90E8] px-2.5 py-1 rounded-lg border border-black">Hasil Pemindaian QR</span>
+            
+            <div id="scanResultEmpty" class="py-12 text-center text-gray-500 text-xs sm:text-sm">
+              Belum ada QR yang dipindai.<br>Arahkan kamera ke QR Code pada kertas struk.
+            </div>
+
+            <div id="scanResultBox" class="hidden mt-3 space-y-2 mono text-xs sm:text-sm">
+              <!-- Foto Bukti Jika Ada -->
+              <div id="scanPhotoContainer" class="hidden flex flex-col items-center p-2 bg-white border-2 border-black rounded-xl mb-2">
+                <img id="scanResultPhoto" src="" alt="Bukti Foto" class="max-h-40 rounded-lg object-contain">
+                <span class="text-[10px] text-gray-500 mt-1">📸 Bukti Foto Tercatat Saat Cetak</span>
+              </div>
+
+              <div class="flex justify-between border-b pb-1">
+                <span class="text-gray-500">ID / Kode:</span>
+                <span id="resId" class="font-bold">-</span>
+              </div>
+              <div class="flex justify-between border-b pb-1">
+                <span class="text-gray-500">Jenis / Kategori:</span>
+                <span id="resCat" class="font-bold">-</span>
+              </div>
+              <div class="flex justify-between border-b pb-1">
+                <span class="text-gray-500">Detail / Plat:</span>
+                <span id="resInfo" class="font-bold text-right max-w-[60%]">-</span>
+              </div>
+              <div class="flex justify-between border-b pb-1">
+                <span class="text-gray-500">Waktu Masuk:</span>
+                <span id="resMasuk" class="font-bold">-</span>
+              </div>
+              <div class="flex justify-between border-b pb-1">
+                <span class="text-gray-500">Durasi:</span>
+                <span id="resDurasi" class="font-bold text-blue-700">-</span>
+              </div>
+              <div class="flex justify-between border-b pb-1">
+                <span class="text-gray-500">Status:</span>
+                <span id="resStatus" class="font-bold px-2 py-0.5 rounded bg-green-200">AKTIF</span>
+              </div>
+              <div class="p-3 bg-[#FFC900] border-2 border-black rounded-xl flex justify-between items-center mt-2">
+                <span class="font-bold">TOTAL:</span>
+                <span id="resTotalBayar" class="text-base sm:text-lg font-bold">Rp 0</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="scanActionBtns" class="hidden mt-4 grid grid-cols-2 gap-2">
+            <button onclick="completeTicket(true)" class="neo-btn py-3 bg-[#7BF1A8] text-xs">✅ Selesai & Cetak Resi</button>
+            <button onclick="completeTicket(false)" class="neo-btn py-3 bg-[#90A8ED] text-xs">✔️ Selesai Tanpa Cetak</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: RIWAYAT & LAPORAN LENGKAP ==================== -->
+    <section id="view-riwayat" class="hidden neo-box p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">📊 Riwayat Transaksi, Tiket & Bukti Foto</h2>
+          <p class="text-xs text-gray-600">Semua aktivitas tiket, kasir POS, dan foto tersimpan di sini serta tersinkron ke Google Sheets.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportCSV()" class="neo-btn px-3 py-2 bg-[#7BF1A8] text-xs">📥 Export CSV</button>
+          <button onclick="clearLocalHistory()" class="neo-btn px-3 py-2 bg-red-200 text-xs">🗑️ Bersihkan</button>
+        </div>
+      </div>
+
+      <!-- Filter Kategori Riwayat -->
+      <div class="flex flex-wrap gap-1.5 mb-4">
+        <button onclick="setHistoryFilter('ALL')" id="flt-ALL" class="neo-btn px-3 py-1 bg-[#FFC900] text-xs">Semua Data</button>
+        <button onclick="setHistoryFilter('TIKET')" id="flt-TIKET" class="neo-btn px-3 py-1 bg-white text-xs">🎟️ Tiket &amp; Parkir</button>
+        <button onclick="setHistoryFilter('KASIR')" id="flt-KASIR" class="neo-btn px-3 py-1 bg-white text-xs">🛒 Kasir POS</button>
+        <button onclick="setHistoryFilter('FOTO')" id="flt-FOTO" class="neo-btn px-3 py-1 bg-white text-xs">📸 Ada Foto</button>
+      </div>
+
+      <!-- Ringkasan Statistik -->
+      <div class="grid grid-cols-3 gap-2.5 mb-4">
+        <div class="p-3 rounded-xl border-2 border-black bg-[#FFF6E9]">
+          <div class="text-[11px] font-bold text-gray-600">Total Transaksi</div>
+          <div id="statTotal" class="text-lg sm:text-xl font-bold">0</div>
+        </div>
+        <div class="p-3 rounded-xl border-2 border-black bg-[#FF90E8]/40">
+          <div class="text-[11px] font-bold text-gray-600">Tiket Aktif</div>
+          <div id="statAktif" class="text-lg sm:text-xl font-bold">0</div>
+        </div>
+        <div class="p-3 rounded-xl border-2 border-black bg-[#7BF1A8]/50">
+          <div class="text-[11px] font-bold text-gray-600">Total Pendapatan</div>
+          <div id="statOmzet" class="text-sm sm:text-xl font-bold truncate">Rp 0</div>
+        </div>
+      </div>
+
+      <!-- Tabel Data -->
+      <div class="overflow-x-auto border-2 border-black rounded-xl">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-[#FFC900] border-b-2 border-black">
+              <th class="p-2.5">Nomor</th>
+              <th class="p-2.5">Kategori</th>
+              <th class="p-2.5">Detail / Info</th>
+              <th class="p-2.5">Foto</th>
+              <th class="p-2.5">Total</th>
+              <th class="p-2.5">Status</th>
+              <th class="p-2.5">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-gray-200 bg-white">
+            <tr>
+              <td colspan="7" class="p-6 text-center text-gray-500">Belum ada data transaksi tercatat.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: PENGATURAN & KODE APPS SCRIPT ==================== -->
+    <section id="view-settings" class="hidden grid grid-cols-1 md:grid-cols-12 gap-5">
+      <div class="md:col-span-5 neo-box p-4 sm:p-5">
+        <h2 class="text-base sm:text-lg font-bold mb-3">⚙️ Pengaturan Struk &amp; Cloud</h2>
+        
+        <label class="block text-xs font-bold mb-1">Nama Usaha / Judul Struk:</label>
+        <input type="text" id="cfgHeaderTitle" value="★ XI TKJ 1 TIcKY ★" class="neo-input w-full p-2.5 text-sm mb-3">
+
+        <label class="block text-xs font-bold mb-1">Sub-Judul / Alamat Singkat:</label>
+        <input type="text" id="cfgHeaderSub" value="Project Thermal Print - XI TKJ 1" class="neo-input w-full p-2.5 text-sm mb-3">
+
+        <label class="block text-xs font-bold mb-1">URL Web App Google Apps Script:</label>
+        <input type="url" id="cfgScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" class="neo-input w-full p-2.5 text-xs mb-3">
+
+        <button onclick="saveSettings()" class="neo-btn w-full py-3 bg-[#7BF1A8] text-sm mb-2">
+          💾 Simpan Pengaturan
+        </button>
+        <button onclick="syncFromGoogleSheets()" class="neo-btn w-full py-2.5 bg-[#90A8ED] text-xs">
+          🔄 Tarik Data dari Google Sheets Sekarang
+        </button>
+      </div>
+
+      <!-- Kode Google Apps Script -->
+      <div class="md:col-span-7 neo-box p-4 sm:p-5 bg-[#FFFDF9]">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm sm:text-base font-bold">📜 Kode Google Apps Script (2-Arah)</h3>
+          <button onclick="copyAppsScript()" class="neo-btn px-3 py-1.5 bg-[#FFC900] text-xs">📋 Salin Kode</button>
+        </div>
+        <p class="text-xs text-gray-600 mb-2">
+          Tempel di <b>Google Sheets &gt; Ekstensi &gt; Apps Script</b>, Deploy sebagai <b>Web App (Anyone)</b> agar mendukung simpan &amp; tarik data otomatis:
+        </p>
+        <pre id="appsScriptCode" class="mono text-[11px] bg-gray-900 text-green-300 p-3.5 rounded-xl overflow-x-auto border-2 border-black">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Database");
+  if (!sheet) return ContentService.createTextOutput(JSON.stringify({records: []})).setMimeType(ContentService.MimeType.JSON);
+  
+  var rows = sheet.getDataRange().getValues();
+  var records = [];
+  for (var i = 1; i &lt; rows.length; i++) {
+    records.push({
+      id_tiket: String(rows[i][0]),
+      waktu: String(rows[i][1]),
+      kategori: String(rows[i][2]),
+      nomor_urut: String(rows[i][3]),
+      info: String(rows[i][4]),
+      tarif: Number(rows[i][5]) || 0,
+      status: String(rows[i][6]),
+      waktu_keluar: String(rows[i][7]),
+      has_photo: rows[i][8] === "YA"
+    });
+  }
+  return ContentService.createTextOutput(JSON.stringify({status: "ok", records: records.reverse()})).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Database");
+  if (!sheet) {
+    sheet = ss.insertSheet("Database");
+    sheet.appendRow(["ID_Transaksi", "Waktu_Masuk", "Kategori", "Nomor_Urut", "Info_Detail", "Total_Rp", "Status", "Waktu_Keluar", "Ada_Foto"]);
+  }
+  
+  var data = JSON.parse(e.postData.contents);
+  
+  if (data.action === "UPDATE_KELUAR") {
+    var rows = sheet.getDataRange().getValues();
+    for (var i = 1; i &lt; rows.length; i++) {
+      if (rows[i][0] === data.id_tiket) {
+        sheet.getRange(i + 1, 6).setValue(data.tarif);
+        sheet.getRange(i + 1, 7).setValue("SELESAI");
+        sheet.getRange(i + 1, 8).setValue(data.waktu_keluar);
+        return ContentService.createTextOutput(JSON.stringify({status: "updated"})).setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+  }
+  
+  sheet.appendRow([
+    data.id_tiket,
+    data.waktu,
+    data.kategori,
+    data.nomor_urut,
+    data.info,
+    data.tarif,
+    data.status || "AKTIF",
+    "-",
+    data.has_photo ? "YA" : "TIDAK"
+  ]);
+  
+  return ContentService.createTextOutput(JSON.stringify({status: "success"})).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ==================== STATE & INISIALISASI ====================
+    let currentCat = "Parkir Motor";
+    let currentPrefix = "PKR";
+    let counters = JSON.parse(localStorage.getItem('tickypop_counters')) || { PKR: 1, MBL: 1, ANT: 1, EVT: 1, TRX: 1 };
+    let ticketsDB = JSON.parse(localStorage.getItem('tickypop_db')) || [];
+    let productCatalog = JSON.parse(localStorage.getItem('tickypop_products')) || [
+      { id: 1, emoji: "☕", name: "Kopi Susu Gula Aren", price: 15000 },
+      { id: 2, emoji: "📸", name: "Cetak Foto Thermal", price: 5000 },
+      { id: 3, emoji: "🏷️", name: "Stiker Nama Kustom", price: 3000 },
+      { id: 4, emoji: "💧", name: "Air Mineral", price: 4000 }
+    ];
+    let appConfig = JSON.parse(localStorage.getItem('tickypop_config')) || {
+      title: "★ XI TKJ 1 TIcKY ★",
+      sub: "Project Thermal Print - XI TKJ 1",
+      scriptUrl: ""
+    };
+
+    let ticketPhotoDataUrl = null;
+    let stickerLoadedImg = null;
+    let posCart = [];
+    let historyFilter = 'ALL';
+
+    let bluetoothDevice = null;
+    let printCharacteristic = null;
+    let html5QrCode = null;
+    let activeScannedTicket = null;
+    let lastGeneratedBlob = null;
+    let lastGeneratedDataUrl = "";
+    let lastGeneratedFilename = "TickyPop.png";
+
+    window.onload = function() {
+      document.getElementById('cfgHeaderTitle').value = appConfig.title;
+      document.getElementById('cfgHeaderSub').value = appConfig.sub;
+      document.getElementById('cfgScriptUrl').value = appConfig.scriptUrl;
+      document.getElementById('pHeaderTitle').innerText = appConfig.title;
+      document.getElementById('pHeaderSub').innerText = appConfig.sub;
+      document.getElementById('posPreviewTitle').innerText = appConfig.title;
+
+      updateSheetsBadge();
+      renderProductCatalog();
+      updatePreview();
+      updatePosPreview();
+      renderStickerCanvas();
+      renderHistory();
+    };
+
+    // ==================== UNDUH STRUK SEBAGAI GAMBAR PNG ====================
+    function triggerSmartImageSave(canvas, filename) {
+      lastGeneratedFilename = filename;
+      const dataUrl = canvas.toDataURL('image/png');
+      lastGeneratedDataUrl = dataUrl;
+
+      // 1. Coba unduh langsung menggunakan Data URL (lebih kompatibel di WebView dibanding blob URL)
+      try {
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch (e) {}
+
+      // 2. Siapkan Blob untuk fitur Bagikan / Simpan ke Galeri HP
+      canvas.toBlob((blob) => {
+        lastGeneratedBlob = blob;
+      }, 'image/png');
+
+      // 3. Tampilkan modal pratinjau agar selalu bisa disimpan ke Galeri pada HP/WebView
+      const modalImg = document.getElementById('saveModalPreviewImg');
+      modalImg.src = dataUrl;
+      document.getElementById('saveImageModal').classList.remove('hidden');
+      showToast("Gambar siap disimpan ke galeri!", "✅");
+    }
+
+    function openFullImageTab() {
+      if (!lastGeneratedDataUrl) return;
+      const win = window.open();
+      if (win) {
+        win.document.write(`
+          <html>
+            <head><title>${lastGeneratedFilename}</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+            <body style="margin:0;background:#181818;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;color:#fff;font-family:sans-serif;padding:16px;text-align:center;">
+              <p style="font-size:14px;margin-bottom:12px;">Tekan &amp; tahan gambar di bawah ini, lalu pilih <b>Simpan Gambar</b> ke Galeri:</p>
+              <img src="${lastGeneratedDataUrl}" style="max-width:100%;height:auto;border-radius:12px;background:#fff;" />
+            </body>
+          </html>
+        `);
+        win.document.close();
+      } else {
+        showToast("Tekan & tahan gambar di pratinjau lalu pilih Simpan Gambar!", "👆");
+      }
+    }
+
+    async function shareCurrentGeneratedImage() {
+      try {
+        let blob = lastGeneratedBlob;
+        if (!blob && lastGeneratedDataUrl) {
+          const res = await fetch(lastGeneratedDataUrl);
+          blob = await res.blob();
+        }
+        const file = new File([blob], lastGeneratedFilename, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Struk TickyPop!',
+            text: 'Hasil cetak digital TickyPop!'
+          });
+          showToast("Berhasil dibagikan / disimpan ke galeri!", "🎉");
+          return;
+        }
+      } catch (err) {}
+      openFullImageTab();
+    }
+
+    function closeSaveImageModal() {
+      document.getElementById('saveImageModal').classList.add('hidden');
+    }
+
+    async function downloadReceiptImage(elementId, prefixName) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      showToast("Menyiapkan gambar struk PNG...", "🖼️");
+      try {
+        // Konversi elemen <svg> barcode ke gambar Data URL sementara agar ikut ter-render sempurna
+        const svgs = el.querySelectorAll('svg');
+        const tempImgs = [];
+        for (const svg of svgs) {
+          const svgData = new XMLSerializer().serializeToString(svg);
+          const svgBase64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+          const img = document.createElement('img');
+          img.src = svgBase64;
+          img.className = svg.getAttribute('class') || '';
+          img.style.height = '38px';
+          await new Promise(r => { img.onload = r; img.onerror = r; });
+          svg.style.display = 'none';
+          svg.parentNode.insertBefore(img, svg);
+          tempImgs.push({ svg, img });
+        }
+
+        const canvas = await html2canvas(el, {
+          scale: 2,
+          backgroundColor: "#FFFFFF",
+          useCORS: true,
+          allowTaint: true
+        });
+
+        // Kembalikan elemen SVG asli
+        tempImgs.forEach(({ svg, img }) => {
+          svg.style.display = '';
+          img.remove();
+        });
+
+        triggerSmartImageSave(canvas, `TickyPop_${prefixName}_${Date.now()}.png`);
+      } catch (err) {
+        showToast("Gagal memproses gambar struk.", "⚠️");
+      }
+    }
+
+    // ==================== SINKRONISASI DARI GOOGLE SHEETS (doGet) ====================
+    async function syncFromGoogleSheets() {
+      if (!appConfig.scriptUrl || !appConfig.scriptUrl.startsWith("http")) {
+        switchTab('settings');
+        showToast("Masukkan URL Google Apps Script di tab Setup!", "⚙️");
+        return;
+      }
+      showToast("Menarik data terbaru dari Google Sheets...", "🔄");
+      try {
+        const res = await fetch(appConfig.scriptUrl);
+        const json = await res.json();
+        if (json && Array.isArray(json.records)) {
+          // Gabungkan data cloud dengan foto lokal yang tersimpan
+          const photoMap = {};
+          ticketsDB.forEach(item => {
+            if (item.photo) photoMap[item.id_tiket] = item.photo;
+          });
+
+          ticketsDB = json.records.map(r => ({
+            ...r,
+            type: r.kategori === "Transaksi Kasir" ? "KASIR" : "TIKET",
+            photo: photoMap[r.id_tiket] || null
+          }));
+          localStorage.setItem('tickypop_db', JSON.stringify(ticketsDB));
+          renderHistory();
+          showToast(`Berhasil sinkron ${ticketsDB.length} data dari Sheets!`, "✅");
+        }
+      } catch (err) {
+        showToast("Gagal menarik data. Pastikan Apps Script sudah di-Deploy ulang!", "⚠️");
+      }
+    }
+
+    // ==================== NOTIFIKASI & MODAL ====================
+    function showToast(msg, icon = "✨") {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastIcon').innerText = icon;
+      document.getElementById('toastText').innerText = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3500);
+    }
+
+    function openDetailModal(id) {
+      const item = ticketsDB.find(t => t.id_tiket === id);
+      if (!item) return;
+      const modal = document.getElementById('detailModal');
+      const content = document.getElementById('modalContent');
+      content.innerHTML = `
+        ${item.photo ? `<div class="flex justify-center mb-2"><img src="${item.photo}" class="max-h-48 rounded-xl border-2 border-black"></div>` : ''}
+        <div class="flex justify-between border-b pb-1"><span>ID:</span><b>${item.id_tiket}</b></div>
+        <div class="flex justify-between border-b pb-1"><span>Nomor:</span><b>${item.nomor_urut}</b></div>
+        <div class="flex justify-between border-b pb-1"><span>Kategori:</span><b>${item.kategori}</b></div>
+        <div class="flex justify-between border-b pb-1"><span>Detail:</span><b>${item.info}</b></div>
+        <div class="flex justify-between border-b pb-1"><span>Waktu:</span><b>${item.waktu}</b></div>
+        <div class="flex justify-between border-b pb-1"><span>Total:</span><b>Rp ${Number(item.tarif).toLocaleString('id-ID')}</b></div>
+        <div class="flex justify-between"><span>Status:</span><b>${item.status}</b></div>
+      `;
+      modal.classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    // ==================== NAVIGASI TAB ====================
+    function switchTab(tabName) {
+      ['cetak', 'kasir', 'stiker', 'scan', 'riwayat', 'settings'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        document.getElementById(`tab-${t}`).classList.remove('bg-[#FFC900]');
+        document.getElementById(`tab-${t}`).classList.add('bg-white');
+      });
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+      document.getElementById(`tab-${tabName}`).classList.remove('bg-white');
+      document.getElementById(`tab-${tabName}`).classList.add('bg-[#FFC900]');
+
+      if (tabName === 'riwayat') renderHistory();
+      if (tabName !== 'scan' && html5QrCode) stopScanner();
+    }
+
+    // ==================== FOTO BUKTI PADA TIKET ====================
+    function loadImageFromFile(file, callback) {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function() {
+        URL.revokeObjectURL(objectUrl);
+        callback(img);
+      };
+      img.onerror = function() {
+        URL.revokeObjectURL(objectUrl);
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const fallbackImg = new Image();
+          fallbackImg.onload = () => callback(fallbackImg);
+          fallbackImg.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+      img.src = objectUrl;
+    }
+
+    function handleTicketPhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      loadImageFromFile(file, function(img) {
+        const canvas = document.createElement('canvas');
+        const targetW = 320;
+        const scale = targetW / img.width;
+        canvas.width = targetW;
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ticketPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+
+        document.getElementById('pPhotoImg').src = ticketPhotoDataUrl;
+        document.getElementById('pPhotoWrapper').classList.remove('hidden');
+        document.getElementById('clearTicketPhotoBtn').classList.remove('hidden');
+        showToast("Foto dari galeri siap dicetak & dilampirkan!", "📸");
+      });
+    }
+
+    function clearTicketPhoto() {
+      ticketPhotoDataUrl = null;
+      document.getElementById('ticketPhotoInput').value = "";
+      document.getElementById('pPhotoWrapper').classList.add('hidden');
+      document.getElementById('clearTicketPhotoBtn').classList.add('hidden');
+    }
+
+    // ==================== LOGIKA FORM TIKET & PREVIEW ====================
+    function selectCat(el, catName, prefix, defaultTarif) {
+      document.querySelectorAll('.cat-btn').forEach(b => {
+        b.classList.remove('bg-[#FF90E8]');
+        b.classList.add('bg-gray-100');
+      });
+      el.classList.remove('bg-gray-100');
+      el.classList.add('bg-[#FF90E8]');
+
+      currentCat = catName;
+      currentPrefix = prefix;
+      document.getElementById('tarifInput').value = defaultTarif;
+
+      const infoLabel = document.getElementById('infoLabel');
+      const infoInput = document.getElementById('infoInput');
+      if (prefix === 'PKR' || prefix === 'MBL') {
+        infoLabel.innerText = "2. Plat Nomor Kendaraan:";
+        infoInput.placeholder = "Contoh: A 1234 XY";
+      } else {
+        infoLabel.innerText = "2. Nama Pengunjung / Catatan:";
+        infoInput.placeholder = "Contoh: Budi Santoso";
+      }
+      updatePreview();
+    }
+
+    function formatNomor(prefix = currentPrefix) {
+      const num = counters[prefix] || 1;
+      return `${prefix}-${String(num).padStart(3, '0')}`;
+    }
+
+    function generateTicketID(prefix = currentPrefix) {
+      const now = new Date();
+      const ymd = now.toISOString().slice(0, 10).replace(/-/g, "");
+      const rand = Math.floor(10 + Math.random() * 89);
+      return `${formatNomor(prefix)}-${ymd}-${rand}`;
+    }
+
+    function updatePreview() {
+      const nomor = formatNomor();
+      const previewId = `${nomor}-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
+      const info = document.getElementById('infoInput').value.trim() || "-";
+      const tarif = parseInt(document.getElementById('tarifInput').value || 0);
+      const nowStr = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
+
+      document.getElementById('currentNumDisplay').value = nomor;
+      document.getElementById('pCat').innerText = currentCat.toUpperCase();
+      document.getElementById('pNum').innerText = nomor;
+      document.getElementById('pInfo').innerText = (currentPrefix === 'PKR' || currentPrefix === 'MBL') ? `Plat: ${info.toUpperCase()}` : `Nama: ${info}`;
+      document.getElementById('pTarif').innerText = tarif > 0 ? `Tarif: Rp ${tarif.toLocaleString('id-ID')}` : "GRATIS / ANTREAN";
+      document.getElementById('pIdText').innerText = `ID: ${previewId}`;
+      document.getElementById('pTime').innerText = nowStr;
+
+      const qrContainer = document.getElementById("qrcode");
+      qrContainer.innerHTML = "";
+      new QRCode(qrContainer, {
+        text: previewId,
+        width: 92,
+        height: 92,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      try {
+        JsBarcode("#barcode", nomor, {
+          format: "CODE128",
+          width: 1.5,
+          height: 34,
+          displayValue: false,
+          margin: 0
+        });
+      } catch (e) {}
+    }
+
+    function resetCurrentCounter() {
+      counters[currentPrefix] = 1;
+      localStorage.setItem('tickypop_counters', JSON.stringify(counters));
+      updatePreview();
+      showToast(`Nomor urut ${currentPrefix} di-reset ke 001`, "↺");
+    }
+
+    // ==================== KONEKSI BLUETOOTH THERMAL PRINTER (DIRECT WEB BLUETOOTH) ====================
+    const THERMAL_UUIDS = [
+      '000018f0-0000-1000-8000-00805f9b34fb',
+      '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+      '0000ff00-0000-1000-8000-00805f9b34fb',
+      '0000ffe0-0000-1000-8000-00805f9b34fb',
+      '0000ae30-0000-1000-8000-00805f9b34fb',
+      'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f'
+    ];
+
+    function updateBluetoothUI(connected, deviceName = "") {
+      const btn = document.getElementById('btBtn');
+      const icon = document.getElementById('btIcon');
+      const text = document.getElementById('btBtnText');
+      const dot = document.getElementById('btStatusDot');
+      const detail = document.getElementById('btStatusDetail');
+
+      if (connected) {
+        btn.classList.remove('bg-[#90A8ED]');
+        btn.classList.add('bg-[#7BF1A8]');
+        icon.innerText = "🟢";
+        text.innerText = deviceName || "Terhubung";
+        dot.classList.remove('bg-red-400');
+        dot.classList.add('bg-green-500');
+        detail.innerText = `Terhubung Langsung ke Printer: ${deviceName || "Thermal 58mm"} (Siap Cetak!)`;
+      } else {
+        btn.classList.remove('bg-[#7BF1A8]');
+        btn.classList.add('bg-[#90A8ED]');
+        icon.innerText = "🔵";
+        text.innerText = "Konek Bluetooth";
+        dot.classList.remove('bg-green-500');
+        dot.classList.add('bg-red-400');
+        detail.innerText = `Printer Terputus / Belum Terhubung — Klik "Konek Bluetooth" untuk menyambungkan.`;
+      }
+    }
+
+    async function setupGattCharacteristic(device) {
+      const server = await device.gatt.connect();
+      let foundChar = null;
+
+      // Coba pindai semua primary services yang diizinkan
+      let services = [];
+      try {
+        services = await server.getPrimaryServices();
+      } catch (e) {
+        for (const uuid of THERMAL_UUIDS) {
+          try {
+            const svc = await server.getPrimaryService(uuid);
+            if (svc) services.push(svc);
+          } catch (_) {}
+        }
+      }
+
+      for (const service of services) {
+        try {
+          const characteristics = await service.getCharacteristics();
+          for (const char of characteristics) {
+            if (char.properties.writeWithoutResponse || char.properties.write) {
+              foundChar = char;
+              if (char.properties.writeWithoutResponse) break;
+            }
+          }
+          if (foundChar) break;
+        } catch (_) {}
+      }
+
+      if (!foundChar) throw new Error("Characteristic tulis ESC/POS tidak ditemukan.");
+      printCharacteristic = foundChar;
+      updateBluetoothUI(true, device.name || "Thermal Printer");
+    }
+
+    async function connectBluetooth() {
+      if (!navigator.bluetooth) {
+        showToast("Browser/Pratinjau memblokir Web Bluetooth. Buka file HTML langsung di Chrome/Edge!", "⚠️");
+        return;
+      }
+      try {
+        showToast("Mencari perangkat printer thermal Bluetooth...", "🔍");
+        bluetoothDevice = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: THERMAL_UUIDS
+        });
+
+        bluetoothDevice.addEventListener('gattserverdisconnected', async () => {
+          printCharacteristic = null;
+          updateBluetoothUI(false);
+          showToast("Koneksi Bluetooth terputus, mencoba menyambung ulang...", "🔄");
+          try {
+            await setupGattCharacteristic(bluetoothDevice);
+            showToast("Printer Bluetooth tersambung kembali!", "🟢");
+          } catch (_) {}
+        });
+
+        await setupGattCharacteristic(bluetoothDevice);
+        showToast(`Berhasil terhubung langsung ke ${bluetoothDevice.name || 'Printer Thermal'}!`, "🟢");
+      } catch (err) {
+        console.error("Bluetooth Error:", err);
+        if (err && err.name === "SecurityError") {
+          showToast("Izin Bluetooth diblokir iframe pratinjau. Jalankan file index.html di Chrome!", "⚠️");
+        } else {
+          showToast("Gagal/Batal konek Bluetooth. Pastikan printer menyala & pairing aktif.", "❌");
+        }
+      }
+    }
+
+    // ==================== ESC/POS RASTER BITMAP ENGINE (CETAK FOTO & STIKER) ====================
+    function canvasToEscPosRaster(canvas, threshold = 128) {
+      const width = canvas.width;
+      const height = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, width, height).data;
+
+      const bytesPerRow = Math.ceil(width / 8);
+      const rasterData = new Uint8Array(bytesPerRow * height);
+
+      // Floyd-Steinberg Dithering untuk hasil foto thermal tajam
+      const gray = new Float32Array(width * height);
+      for (let i = 0; i < width * height; i++) {
+        const r = imgData[i * 4];
+        const g = imgData[i * 4 + 1];
+        const b = imgData[i * 4 + 2];
+        const a = imgData[i * 4 + 3];
+        gray[i] = a < 128 ? 255 : (0.299 * r + 0.587 * g + 0.114 * b);
+      }
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const idx = y * width + x;
+          const oldPixel = gray[idx];
+          const newPixel = oldPixel < threshold ? 0 : 255;
+          gray[idx] = newPixel;
+          const err = oldPixel - newPixel;
+
+          if (x + 1 < width) gray[idx + 1] += err * 7 / 16;
+          if (x - 1 >= 0 && y + 1 < height) gray[idx + width - 1] += err * 3 / 16;
+          if (y + 1 < height) gray[idx + width] += err * 5 / 16;
+          if (x + 1 < width && y + 1 < height) gray[idx + width + 1] += err * 1 / 16;
+
+          if (newPixel === 0) {
+            const byteIdx = y * bytesPerRow + Math.floor(x / 8);
+            rasterData[byteIdx] |= (0x80 >> (x % 8));
+          }
+        }
+      }
+
+      // Header GS v 0
+      const xL = bytesPerRow % 256;
+      const xH = Math.floor(bytesPerRow / 256);
+      const yL = height % 256;
+      const yH = Math.floor(height / 256);
+
+      const header = new Uint8Array([0x1D, 0x76, 0x30, 0x00, xL, xH, yL, yH]);
+      const fullCmd = new Uint8Array(header.length + rasterData.length);
+      fullCmd.set(header);
+      fullCmd.set(rasterData, header.length);
+      return fullCmd;
+    }
+
+    async function printImageDataUrlToThermal(dataUrl) {
+      if (!printCharacteristic || !dataUrl) return;
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = async function() {
+          const canvas = document.createElement('canvas');
+          const w = 256;
+          const h = Math.round(img.height * (w / img.width));
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const rasterCmd = canvasToEscPosRaster(canvas, 128);
+          await sendChunks(rasterCmd);
+          resolve();
+        };
+        img.src = dataUrl;
+      });
+    }
+
+    async function sendChunks(uint8Array) {
+      if (!printCharacteristic) {
+        if (bluetoothDevice && !bluetoothDevice.gatt.connected) {
+          await setupGattCharacteristic(bluetoothDevice);
+        } else {
+          return;
+        }
+      }
+      const chunkSize = 80;
+      for (let i = 0; i < uint8Array.length; i += chunkSize) {
+        const chunk = uint8Array.slice(i, i + chunkSize);
+        if (printCharacteristic.properties.writeWithoutResponse && printCharacteristic.writeValueWithoutResponse) {
+          await printCharacteristic.writeValueWithoutResponse(chunk);
+        } else {
+          await printCharacteristic.writeValue(chunk);
+        }
+        await new Promise(r => setTimeout(r, 15));
+      }
+    }
+
+    async function printToThermal(data, isExitReceipt = false) {
+      const autoPrint = document.getElementById('autoPrintCheck')?.checked ?? true;
+      if (!autoPrint) return false;
+      if (!printCharacteristic) {
+        if (bluetoothDevice) {
+          try { await setupGattCharacteristic(bluetoothDevice); } catch (_) { return false; }
+        } else {
+          return false;
+        }
+      }
+
+      const encoder = new TextEncoder();
+      const ESC = '\x1B';
+      const GS = '\x1D';
+
+      const qrData = data.id_tiket;
+      const storeLen = qrData.length + 3;
+      const pL = storeLen % 256;
+      const pH = Math.floor(storeLen / 256);
+
+      const qrCommands = new Uint8Array([
+        0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00,
+        0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x06,
+        0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x30,
+        0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30,
+        ...encoder.encode(qrData),
+        0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30
+      ]);
+
+      const cleanTitle = appConfig.title.replace(/[^\x20-\x7E]/g, '').trim() || "XI TKJ 1 TIcKY";
+      const cleanSub = appConfig.sub.replace(/[^\x20-\x7E]/g, '').trim();
+
+      let header =
+        ESC + '@' +
+        ESC + 'a' + '\x01' +
+        ESC + 'E' + '\x01' +
+        cleanTitle + "\n" +
+        ESC + 'E' + '\x00' +
+        (cleanSub ? cleanSub + "\n" : "") +
+        "================================\n";
+
+      if (!isExitReceipt) {
+        let body =
+          data.kategori.toUpperCase() + "\n\n" +
+          GS + '!' + '\x11' +
+          data.nomor_urut + "\n" +
+          GS + '!' + '\x00' +
+          "\nInfo  : " + data.info + "\n" +
+          "Tarif : Rp " + data.tarif.toLocaleString('id-ID') + "\n" +
+          "Waktu : " + data.waktu + "\n" +
+          "--------------------------------\n";
+
+        await sendChunks(encoder.encode(header + body));
+
+        // Cetak foto pada kertas thermal jika dicentang
+        if (data.photo && document.getElementById('printPhotoOnTicket')?.checked) {
+          await printImageDataUrlToThermal(data.photo);
+          await sendChunks(encoder.encode("\n"));
+        }
+
+        let footer =
+          "\nID: " + data.id_tiket + "\n" +
+          "Scan QR untuk validasi & foto\n" +
+          "Terima Kasih! (^_^)\n\n\n\n";
+
+        await sendChunks(qrCommands);
+        await sendChunks(encoder.encode(footer));
+      } else {
+        let exitBody =
+          "BUKTI PEMBAYARAN / KELUAR\n\n" +
+          GS + '!' + '\x11' +
+          data.nomor_urut + "\n" +
+          GS + '!' + '\x00' +
+          "\nInfo   : " + data.info + "\n" +
+          "Masuk  : " + data.waktu + "\n" +
+          "Keluar : " + data.waktu_keluar + "\n" +
+          "Total  : Rp " + data.tarif.toLocaleString('id-ID') + "\n" +
+          "Status : LUNAS / SELESAI\n" +
+          "--------------------------------\n" +
+          "Terima Kasih Atas Kunjungan Anda\n\n\n\n";
+
+        await sendChunks(encoder.encode(header + exitBody));
+      }
+      return true;
+    }
+
+    async function testPrintOnly() {
+      if (!printCharacteristic) {
+        showToast("Hubungkan printer Bluetooth terlebih dahulu!", "🔵");
+        return;
+      }
+      const dummy = {
+        id_tiket: "TEST-000-2026",
+        kategori: "TES PRINTER THERMAL",
+        nomor_urut: "OK-58MM",
+        info: "KONEKSI BERHASIL",
+        tarif: 0,
+        waktu: new Date().toLocaleString('id-ID')
+      };
+      await printToThermal(dummy, false);
+      showToast("Struk tes berhasil dicetak!", "🖨️");
+    }
+
+    // ==================== PROSES CETAK TIKET & SIMPAN DATA ====================
+    async function processTicket() {
+      const statusMsg = document.getElementById('statusMsg');
+      const ticketID = generateTicketID();
+      const nomor = formatNomor();
+      const infoRaw = document.getElementById('infoInput').value.trim();
+      const tarif = parseInt(document.getElementById('tarifInput').value || 0);
+      const nowISO = new Date().toISOString();
+      const nowStr = new Date().toLocaleString('id-ID');
+
+      const payload = {
+        id_tiket: ticketID,
+        type: "TIKET",
+        waktu: nowStr,
+        timestamp: nowISO,
+        kategori: currentCat,
+        nomor_urut: nomor,
+        info: infoRaw ? infoRaw.toUpperCase() : "-",
+        tarif: tarif,
+        status: "AKTIF",
+        waktu_keluar: "-",
+        photo: ticketPhotoDataUrl,
+        has_photo: Boolean(ticketPhotoDataUrl)
+      };
+
+      statusMsg.innerText = "⏳ Memproses cetak & penyimpanan...";
+
+      const printed = await printToThermal(payload, false);
+
+      ticketsDB.unshift(payload);
+      localStorage.setItem('tickypop_db', JSON.stringify(ticketsDB));
+
+      await syncToGoogleSheets(payload, statusMsg, printed);
+
+      counters[currentPrefix] = (counters[currentPrefix] || 1) + 1;
+      localStorage.setItem('tickypop_counters', JSON.stringify(counters));
+      document.getElementById('infoInput').value = "";
+      clearTicketPhoto();
+      updatePreview();
+    }
+
+    async function syncToGoogleSheets(payload, statusMsgEl, printed) {
+      if (appConfig.scriptUrl && appConfig.scriptUrl.startsWith("http")) {
+        try {
+          const cleanPayload = { ...payload };
+          delete cleanPayload.photo;
+          await fetch(appConfig.scriptUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(cleanPayload)
+          });
+          if (statusMsgEl) statusMsgEl.innerText = `✅ ${payload.nomor_urut} tersimpan ke Sheets!`;
+          showToast(`Data ${payload.nomor_urut} tersimpan ke Google Sheets!`, "✅");
+        } catch (e) {
+          if (statusMsgEl) statusMsgEl.innerText = `⚠️ Tersimpan lokal (Gagal kirim Sheets).`;
+        }
+      } else {
+        if (statusMsgEl) {
+          statusMsgEl.innerText = printed
+            ? `✅ ${payload.nomor_urut} tercetak di printer!`
+            : `✅ ${payload.nomor_urut} dibuat! (Tersimpan lokal)`;
+        }
+        showToast(`Data ${payload.nomor_urut} berhasil dicatat!`, "🎟️");
+      }
+    }
+
+    // ==================== KASIR POS & DATABASE PRODUK ====================
+    function toggleProductManager() {
+      const panel = document.getElementById('productManagerPanel');
+      panel.classList.toggle('hidden');
+    }
+
+    function saveProductToCatalog() {
+      const emoji = document.getElementById('dbProdEmoji').value.trim() || "🛍️";
+      const name = document.getElementById('dbProdName').value.trim();
+      const price = parseInt(document.getElementById('dbProdPrice').value || 0);
+
+      if (!name || price <= 0) {
+        showToast("Isi nama produk & harga dengan benar!", "⚠️");
+        return;
+      }
+
+      productCatalog.push({
+        id: Date.now(),
+        emoji,
+        name,
+        price
+      });
+      localStorage.setItem('tickypop_products', JSON.stringify(productCatalog));
+
+      document.getElementById('dbProdName').value = "";
+      document.getElementById('dbProdPrice').value = "";
+      renderProductCatalog();
+      showToast(`Produk "${name}" tersimpan di database!`, "📦");
+    }
+
+    function deleteCatalogProduct(id, event) {
+      event.stopPropagation();
+      productCatalog = productCatalog.filter(p => p.id !== id);
+      localStorage.setItem('tickypop_products', JSON.stringify(productCatalog));
+      renderProductCatalog();
+      showToast("Produk dihapus dari katalog.", "🗑️");
+    }
+
+    function renderProductCatalog() {
+      const grid = document.getElementById('posCatalogGrid');
+      if (!grid) return;
+      if (productCatalog.length === 0) {
+        grid.innerHTML = `<span class="text-xs text-gray-400">Belum ada produk tersimpan. Klik "Kelola Produk" untuk menambah.</span>`;
+        return;
+      }
+      grid.innerHTML = productCatalog.map(p => `
+        <div onclick="quickAddPos('${p.name.replace(/'/g, "\\'")}', ${p.price})" class="neo-btn px-2.5 py-1.5 bg-[#FFF6E9] text-xs flex items-center gap-1.5 cursor-pointer">
+          <span>${p.emoji} ${p.name} (${(p.price / 1000).toFixed(p.price % 1000 === 0 ? 0 : 1)}rb)</span>
+          <button onclick="deleteCatalogProduct(${p.id}, event)" title="Hapus" class="text-red-500 font-bold ml-1 hover:scale-110">×</button>
+        </div>
+      `).join('');
+    }
+
+    function addPosItem() {
+      const name = document.getElementById('posItemName').value.trim();
+      const price = parseInt(document.getElementById('posItemPrice').value || 0);
+      if (!name || price <= 0) {
+        showToast("Isi nama item dan harga yang valid!", "⚠️");
+        return;
+      }
+      quickAddPos(name, price);
+      document.getElementById('posItemName').value = "";
+      document.getElementById('posItemPrice').value = "";
+    }
+
+    function quickAddPos(name, price) {
+      const existing = posCart.find(i => i.name === name && i.price === price);
+      if (existing) {
+        existing.qty++;
+      } else {
+        posCart.push({ name, price, qty: 1 });
+      }
+      updatePosPreview();
+    }
+
+    function removePosItem(idx) {
+      posCart.splice(idx, 1);
+      updatePosPreview();
+    }
+
+    function updatePosPreview() {
+      const tbody = document.getElementById('posCartBody');
+      const previewItems = document.getElementById('posPreviewItems');
+      const total = posCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+      const paid = parseInt(document.getElementById('posPaid').value || 0);
+      const change = Math.max(0, paid - total);
+
+      document.getElementById('posTotalDisplay').innerText = `Rp ${total.toLocaleString('id-ID')}`;
+      document.getElementById('posPaidDisplay').innerText = `Rp ${paid.toLocaleString('id-ID')}`;
+      document.getElementById('posChangeDisplay').innerText = `Rp ${change.toLocaleString('id-ID')}`;
+      document.getElementById('posPreviewDate').innerText = new Date().toLocaleString('id-ID');
+
+      if (posCart.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-gray-400">Keranjang masih kosong</td></tr>`;
+        previewItems.innerHTML = `<div class="text-gray-400 text-center">Belum ada item...</div>`;
+      } else {
+        tbody.innerHTML = posCart.map((item, idx) => `
+          <tr>
+            <td class="p-2 font-bold">${item.name}</td>
+            <td class="p-2 text-center">${item.qty}x</td>
+            <td class="p-2 text-right">Rp ${(item.price * item.qty).toLocaleString('id-ID')}</td>
+            <td class="p-2 text-center"><button onclick="removePosItem(${idx})" class="text-red-500 font-bold">✕</button></td>
+          </tr>
+        `).join('');
+
+        previewItems.innerHTML = posCart.map(item => `
+          <div class="flex justify-between">
+            <span>${item.name} (${item.qty}x)</span>
+            <span>${(item.price * item.qty).toLocaleString('id-ID')}</span>
+          </div>
+        `).join('');
+      }
+
+      const trxPreviewId = `${formatNomor('TRX')}-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
+      const qrBox = document.getElementById('posQrcode');
+      qrBox.innerHTML = "";
+      new QRCode(qrBox, { text: trxPreviewId, width: 80, height: 80 });
+    }
+
+    async function checkoutPos() {
+      if (posCart.length === 0) {
+        showToast("Tambahkan minimal 1 item ke keranjang!", "🛒");
+        return;
+      }
+      const total = posCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+      const customer = document.getElementById('posCustomer').value.trim() || "Pelanggan Umum";
+      const trxId = generateTicketID('TRX');
+      const nomor = formatNomor('TRX');
+      const nowStr = new Date().toLocaleString('id-ID');
+      const itemSummary = posCart.map(i => `${i.name} (${i.qty}x)`).join(", ");
+
+      const payload = {
+        id_tiket: trxId,
+        type: "KASIR",
+        waktu: nowStr,
+        timestamp: new Date().toISOString(),
+        kategori: "Transaksi Kasir",
+        nomor_urut: nomor,
+        info: `${customer}: ${itemSummary}`,
+        tarif: total,
+        status: "SELESAI",
+        waktu_keluar: nowStr,
+        photo: null,
+        has_photo: false
+      };
+
+      await printToThermal(payload, false);
+
+      ticketsDB.unshift(payload);
+      localStorage.setItem('tickypop_db', JSON.stringify(ticketsDB));
+      await syncToGoogleSheets(payload, null, true);
+
+      counters.TRX = (counters.TRX || 1) + 1;
+      localStorage.setItem('tickypop_counters', JSON.stringify(counters));
+      posCart = [];
+      document.getElementById('posPaid').value = "";
+      updatePosPreview();
+      showToast(`Transaksi ${nomor} berhasil dicetak & disimpan!`, "🧾");
+    }
+
+    // ==================== STUDIO STIKER & PHOTO BOOTH ====================
+    function setStickerTemplate(tpl) {
+      const titleInput = document.getElementById('stickerTitleInput');
+      const noteInput = document.getElementById('stickerNoteInput');
+      if (tpl === 'polaroid') {
+        titleInput.value = "MY MEMORY ✨";
+        noteInput.value = "Hari yang seru di TickyPop!\n" + new Date().toLocaleDateString('id-ID');
+      } else if (tpl === 'label') {
+        titleInput.value = "MILIK: BUDI SANTOSO";
+        noteInput.value = "Kelas / Divisi: Kreatif\nJangan sampai tertukar! (•‿•)";
+      } else if (tpl === 'todo') {
+        titleInput.value = "📝 TO-DO LIST HARI INI";
+        noteInput.value = "[ ] Beli kertas thermal 58mm\n[ ] Cek laporan Google Sheets\n[ ] Desain stiker baru";
+      }
+      renderStickerCanvas();
+    }
+
+    function handleStickerPhoto(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      loadImageFromFile(file, function(img) {
+        stickerLoadedImg = img;
+        renderStickerCanvas();
+        showToast("Foto galeri berhasil dimuat ke stiker!", "🖼️");
+      });
+    }
+
+    function clearStickerPhoto() {
+      stickerLoadedImg = null;
+      document.getElementById('stickerPhotoInput').value = "";
+      renderStickerCanvas();
+    }
+
+    function renderStickerCanvas() {
+      const canvas = document.getElementById('stickerCanvas');
+      const ctx = canvas.getContext('2d');
+      const title = document.getElementById('stickerTitleInput').value;
+      const notes = document.getElementById('stickerNoteInput').value.split('\n');
+      const threshold = parseInt(document.getElementById('stickerThreshold').value || 128);
+
+      const width = 384;
+      let imgHeight = 0;
+      if (stickerLoadedImg) {
+        imgHeight = Math.round(stickerLoadedImg.height * ((width - 32) / stickerLoadedImg.width));
+      }
+      const height = Math.max(220, 120 + imgHeight + (notes.length * 24));
+      canvas.width = width;
+      canvas.height = height;
+
+      // Background Putih & Bingkai Lucu
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(6, 6, width - 12, height - 12);
+
+      let yCursor = 38;
+      ctx.fillStyle = "#000000";
+      ctx.font = "bold 22px 'Space Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(title, width / 2, yCursor);
+      yCursor += 18;
+
+      if (stickerLoadedImg) {
+        ctx.drawImage(stickerLoadedImg, 16, yCursor, width - 32, imgHeight);
+        yCursor += imgHeight + 26;
+      } else {
+        yCursor += 14;
+      }
+
+      ctx.font = "bold 16px 'Space Mono', monospace";
+      notes.forEach(line => {
+        ctx.fillText(line, width / 2, yCursor);
+        yCursor += 24;
+      });
+
+      // Pratinjau efek 1-bit Dither langsung di Canvas
+      const imgData = ctx.getImageData(0, 0, width, height);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const g = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        const v = g < threshold ? 0 : 255;
+        data[i] = data[i + 1] = data[i + 2] = v;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    async function printStickerThermal() {
+      if (!printCharacteristic) {
+        showToast("Hubungkan printer Bluetooth terlebih dahulu!", "🔵");
+        return;
+      }
+      showToast("Mengirim gambar stiker ke printer...", "🖨️");
+      const canvas = document.getElementById('stickerCanvas');
+      const threshold = parseInt(document.getElementById('stickerThreshold').value || 128);
+      const rasterCmd = canvasToEscPosRaster(canvas, threshold);
+      const encoder = new TextEncoder();
+
+      await sendChunks(encoder.encode('\x1B@\x1Ba\x01'));
+      await sendChunks(rasterCmd);
+      await sendChunks(encoder.encode('\n\n\n\n'));
+      showToast("Stiker / Foto berhasil dicetak!", "📸");
+    }
+
+    function downloadStickerPng() {
+      const canvas = document.getElementById('stickerCanvas');
+      triggerSmartImageSave(canvas, `TickyPop_Stiker_${Date.now()}.png`);
+    }
+
+    // ==================== SCANNER KAMERA, UPLOAD FOTO QR & VALIDASI KELUAR ====================
+    function startScanner() {
+      if (html5QrCode) return;
+      const readerEl = document.getElementById("reader");
+      readerEl.innerHTML = "";
+      html5QrCode = new Html5Qrcode("reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 200, height: 200 } },
+        (decodedText) => {
+          lookupTicket(decodedText);
+          stopScanner();
+        },
+        () => {}
+      ).catch(() => {
+        html5QrCode = null;
+        readerEl.innerHTML = `<div class="p-3 text-amber-300">⚠️ Kamera diblokir oleh pratinjau/browser.<br>Gunakan tombol <b>"🖼️ Scan QR dari Galeri / Foto Struk"</b> di bawah!</div>`;
+        showToast("Kamera diblokir browser. Gunakan Scan dari Foto!", "🖼️");
+      });
+    }
+
+    function stopScanner() {
+      if (html5QrCode) {
+        html5QrCode.stop().then(() => {
+          html5QrCode.clear();
+          html5QrCode = null;
+        }).catch(() => { html5QrCode = null; });
+      }
+    }
+
+    async function scanQrFromFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      showToast("Membaca QR Code dari foto...", "🔍");
+      try {
+        if (html5QrCode) await stopScanner();
+        const fileScanner = new Html5Qrcode("reader");
+        const decodedText = await fileScanner.scanFile(file, true);
+        fileScanner.clear();
+        lookupTicket(decodedText);
+      } catch (err) {
+        showToast("QR Code tidak terdeteksi pada gambar tersebut. Pastikan QR terlihat jelas!", "❌");
+      }
+      event.target.value = "";
+    }
+
+    function lookupTicket(code) {
+      const cleanCode = (code || "").trim().toUpperCase();
+      if (!cleanCode) return;
+
+      const found = ticketsDB.find(t =>
+        t.id_tiket.toUpperCase() === cleanCode ||
+        t.nomor_urut.toUpperCase() === cleanCode
+      );
+
+      if (!found) {
+        showToast(`Data "${cleanCode}" tidak ditemukan di database lokal!`, "🔍");
+        return;
+      }
+
+      activeScannedTicket = found;
+      document.getElementById('scanResultEmpty').classList.add('hidden');
+      document.getElementById('scanResultBox').classList.remove('hidden');
+      document.getElementById('scanActionBtns').classList.remove('hidden');
+
+      // Tampilkan foto bukti jika ada
+      const photoBox = document.getElementById('scanPhotoContainer');
+      if (found.photo) {
+        document.getElementById('scanResultPhoto').src = found.photo;
+        photoBox.classList.remove('hidden');
+      } else {
+        photoBox.classList.add('hidden');
+      }
+
+      let durasiText = "1 Jam (Flat)";
+      let finalTarif = found.tarif;
+
+      if (found.timestamp && found.kategori.includes("Parkir")) {
+        const masukDate = new Date(found.timestamp);
+        const diffMs = Date.now() - masukDate.getTime();
+        const diffHours = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60)));
+        durasiText = `${diffHours} Jam`;
+        finalTarif = found.tarif * diffHours;
+      }
+
+      activeScannedTicket.calculatedTarif = finalTarif;
+
+      document.getElementById('resId').innerText = found.id_tiket;
+      document.getElementById('resCat').innerText = found.kategori;
+      document.getElementById('resInfo').innerText = found.info;
+      document.getElementById('resMasuk').innerText = found.waktu;
+      document.getElementById('resDurasi').innerText = durasiText;
+      document.getElementById('resStatus').innerText = found.status;
+      document.getElementById('resTotalBayar').innerText = `Rp ${finalTarif.toLocaleString('id-ID')}`;
+
+      showToast(`Data ${found.nomor_urut} ditemukan!`, "✅");
+    }
+
+    async function completeTicket(withPrint) {
+      if (!activeScannedTicket) return;
+
+      const waktuKeluar = new Date().toLocaleString('id-ID');
+      activeScannedTicket.status = "SELESAI";
+      activeScannedTicket.waktu_keluar = waktuKeluar;
+      activeScannedTicket.tarif = activeScannedTicket.calculatedTarif ?? activeScannedTicket.tarif;
+
+      localStorage.setItem('tickypop_db', JSON.stringify(ticketsDB));
+
+      if (withPrint) {
+        await printToThermal(activeScannedTicket, true);
+      }
+
+      if (appConfig.scriptUrl && appConfig.scriptUrl.startsWith("http")) {
+        try {
+          await fetch(appConfig.scriptUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "UPDATE_KELUAR",
+              id_tiket: activeScannedTicket.id_tiket,
+              tarif: activeScannedTicket.tarif,
+              waktu_keluar: waktuKeluar
+            })
+          });
+        } catch (e) {}
+      }
+
+      document.getElementById('resStatus').innerText = "SELESAI";
+      showToast(`Tiket ${activeScannedTicket.nomor_urut} selesai divalidasi!`, "🎉");
+      renderHistory();
+    }
+
+    // ==================== RIWAYAT, FILTER & EXPORT ====================
+    function setHistoryFilter(flt) {
+      historyFilter = flt;
+      ['ALL', 'TIKET', 'KASIR', 'FOTO'].forEach(f => {
+        const btn = document.getElementById(`flt-${f}`);
+        btn.classList.remove('bg-[#FFC900]');
+        btn.classList.add('bg-white');
+      });
+      document.getElementById(`flt-${flt}`).classList.remove('bg-white');
+      document.getElementById(`flt-${flt}`).classList.add('bg-[#FFC900]');
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById('historyTableBody');
+      const total = ticketsDB.length;
+      const aktif = ticketsDB.filter(t => t.status === "AKTIF").length;
+      const omzet = ticketsDB.reduce((acc, t) => acc + (Number(t.tarif) || 0), 0);
+
+      document.getElementById('statTotal').innerText = total;
+      document.getElementById('statAktif').innerText = aktif;
+      document.getElementById('statOmzet').innerText = `Rp ${omzet.toLocaleString('id-ID')}`;
+
+      let filtered = ticketsDB;
+      if (historyFilter === 'TIKET') filtered = ticketsDB.filter(t => t.type !== 'KASIR');
+      if (historyFilter === 'KASIR') filtered = ticketsDB.filter(t => t.type === 'KASIR');
+      if (historyFilter === 'FOTO') filtered = ticketsDB.filter(t => Boolean(t.photo));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-500">Belum ada data pada kategori ini.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((t) => `
+        <tr class="hover:bg-yellow-50">
+          <td class="p-2.5 font-bold mono">${t.nomor_urut}</td>
+          <td class="p-2.5">${t.kategori}</td>
+          <td class="p-2.5 mono max-w-[160px] truncate">${t.info}</td>
+          <td class="p-2.5">
+            ${t.photo
+              ? `<button onclick="openDetailModal('${t.id_tiket}')" class="neo-btn px-2 py-0.5 bg-[#FF90E8] text-[11px]">📸 Lihat</button>`
+              : `<span class="text-gray-400 text-xs">-</span>`}
+          </td>
+          <td class="p-2.5 font-bold">Rp ${Number(t.tarif).toLocaleString('id-ID')}</td>
+          <td class="p-2.5">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border border-black ${t.status === 'AKTIF' ? 'bg-[#FFC900]' : 'bg-[#7BF1A8]'}">
+              ${t.status}
+            </span>
+          </td>
+          <td class="p-2.5 flex gap-1">
+            <button onclick="openDetailModal('${t.id_tiket}')" class="neo-btn px-2 py-1 bg-gray-100 text-xs">👁️</button>
+            <button onclick="reprintTicket('${t.id_tiket}')" class="neo-btn px-2 py-1 bg-white text-xs">🖨️</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function reprintTicket(id) {
+      const item = ticketsDB.find(t => t.id_tiket === id);
+      if (!item) return;
+      if (!printCharacteristic) {
+        showToast("Hubungkan printer Bluetooth terlebih dahulu!", "🔵");
+        return;
+      }
+      await printToThermal(item, false);
+      showToast(`Mencetak ulang ${item.nomor_urut}...`, "🖨️");
+    }
+
+    function exportCSV() {
+      if (ticketsDB.length === 0) {
+        showToast("Belum ada data untuk diunduh.", "⚠️");
+        return;
+      }
+      const headers = ["ID_Transaksi", "Waktu_Masuk", "Kategori", "Nomor_Urut", "Info_Detail", "Total_Rp", "Status", "Waktu_Keluar", "Ada_Foto"];
+      const rows = ticketsDB.map(t => [
+        t.id_tiket, `"${t.waktu}"`, t.kategori, t.nomor_urut, `"${t.info}"`, t.tarif, t.status, `"${t.waktu_keluar}"`, t.photo ? "YA" : "TIDAK"
+      ].join(","));
+
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+      const link = document.createElement("a");
+      link.setAttribute("href", encodeURI(csvContent));
+      link.setAttribute("download", `TickyPop_AllInOne_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function clearLocalHistory() {
+      ticketsDB = [];
+      localStorage.setItem('tickypop_db', JSON.stringify(ticketsDB));
+      renderHistory();
+      showToast("Riwayat lokal berhasil dibersihkan.", "🗑️");
+    }
+
+    // ==================== PENGATURAN & COPY SCRIPT ====================
+    function saveSettings() {
+      appConfig.title = document.getElementById('cfgHeaderTitle').value.trim() || "★ XI TKJ 1 TIcKY ★";
+      appConfig.sub = document.getElementById('cfgHeaderSub').value.trim();
+      appConfig.scriptUrl = document.getElementById('cfgScriptUrl').value.trim();
+
+      localStorage.setItem('tickypop_config', JSON.stringify(appConfig));
+
+      document.getElementById('pHeaderTitle').innerText = appConfig.title;
+      document.getElementById('pHeaderSub').innerText = appConfig.sub;
+      document.getElementById('posPreviewTitle').innerText = appConfig.title;
+      updateSheetsBadge();
+      showToast("Pengaturan berhasil disimpan!", "💾");
+    }
+
+    function updateSheetsBadge() {
+      const dot = document.getElementById('sheetsDot');
+      const label = document.getElementById('sheetsLabel');
+      if (appConfig.scriptUrl && appConfig.scriptUrl.startsWith("http")) {
+        dot.classList.remove('bg-amber-400');
+        dot.classList.add('bg-green-500');
+        label.innerText = "Sheets Aktif";
+      } else {
+        dot.classList.remove('bg-green-500');
+        dot.classList.add('bg-amber-400');
+        label.innerText = "Lokal";
+      }
+    }
+
+    function copyAppsScript() {
+      const codeText = document.getElementById('appsScriptCode').innerText;
+      const textarea = document.createElement('textarea');
+      textarea.value = codeText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast("Kode Google Apps Script berhasil disalin!", "📋");
+    }
+  </script>
+</body>
+</html>
